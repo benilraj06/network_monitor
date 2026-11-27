@@ -129,7 +129,7 @@ fun FirewallScreen(nav: NavHostController) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val list = remember(apps, ruleMap, query, filter, sort, usage, settings.showSystemApps) {
         apps.asSequence()
-            .filter { it.hasInternet || ruleMap.containsKey(it.packageName) }
+            .filter { it.packageName != g.context.packageName && (it.hasInternet || ruleMap.containsKey(it.packageName)) }
             .filter { query.isBlank() || it.label.contains(query, true) || it.packageName.contains(query, true) }
             .filter {
                 val r = ruleMap[it.packageName]

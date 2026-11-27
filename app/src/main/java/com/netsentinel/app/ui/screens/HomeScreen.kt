@@ -348,8 +348,8 @@ fun HomeScreen(nav: NavHostController) {
 private fun produceMobileCycle(start: Long) = androidx.compose.runtime.produceState(0L, start) {
     val g = App.graph
     while (true) {
-        value = if (g.usage.hasAccess()) g.usage.device(start, System.currentTimeMillis(), android.net.ConnectivityManager.TYPE_MOBILE).let { it.first + it.second }
-        else g.db.traffic().dailySince(start).filter { it.network == 1 }.sumOf { it.rx + it.tx }
+        val sys = if (g.usage.hasAccess()) g.usage.device(start, System.currentTimeMillis(), android.net.ConnectivityManager.TYPE_MOBILE).let { it.first + it.second } else 0L
+        value = if (sys > 0) sys else g.db.traffic().dailySince(start).filter { it.network == 1 }.sumOf { it.rx + it.tx }
         kotlinx.coroutines.delay(30_000)
     }
 }

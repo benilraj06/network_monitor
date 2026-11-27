@@ -98,18 +98,16 @@ fun UsageScreen(nav: NavHostController) {
     val dayRange = selectedDay?.let { i -> daily.getOrNull(i)?.let { it.day to it.day + 86_400_000L } }
     val appUsage: List<Pair<String, AppUsage>> by produceState(emptyList(), start, access, dayRange) {
         val (from, to) = dayRange ?: (start to System.currentTimeMillis())
-        value = if (access) {
-            g.usage.appUsage(from, to).values.map { g.apps.forUid(it.uid).packageName to it }
-        } else {
-            g.db.traffic().appsBetween(from, to).map { it.packageName to AppUsage(-1, wifiRx = it.rx, wifiTx = it.tx) }
-        }
+        val sys = if (access) g.usage.appUsage(from, to).values.filter { it.total > 0 }.map { g.apps.forUid(it.uid).packageName to it } else emptyList()
+        value = sys.ifEmpty { g.db.traffic().appsBetween(from, to).map { it.packageName to AppUsage(-1, wifiRx = it.rx, wifiTx = it.tx) } }
     }
     val totalRxTx: Pair<Long, Long> by produceState(0L to 0L, start, access, ownDaily.size) {
-        value = if (access) {
+        val sys = if (access) {
             val w = g.usage.device(start, System.currentTimeMillis(), android.net.ConnectivityManager.TYPE_WIFI)
             val m = g.usage.device(start, System.currentTimeMillis(), android.net.ConnectivityManager.TYPE_MOBILE)
             (w.first + m.first) to (w.second + m.second)
-        } else {
+        } else 0L to 0L
+        value = if (sys.first + sys.second > 0) sys else {
             val rows = ownDaily.filter { it.day >= start }
             rows.sumOf { it.rx } to rows.sumOf { it.tx }
         }
@@ -173,8 +171,8 @@ fun UsageScreen(nav: NavHostController) {
                     val cs = Time.cycleStart(settings.cycleStartDay)
                     val ce = Time.cycleEnd(settings.cycleStartDay)
                     val used by produceState(0L, cs, access, ownDaily.size) {
-                        value = if (access) g.usage.device(cs, System.currentTimeMillis(), android.net.ConnectivityManager.TYPE_MOBILE).let { it.first + it.second }
-                        else ownDaily.filter { it.day >= cs && it.network == 1 }.sumOf { it.rx + it.tx }
+                        val sys = if (access) g.usage.device(cs, System.currentTimeMillis(), android.net.ConnectivityManager.TYPE_MOBILE).let { it.first + it.second } else 0L
+                        value = if (sys > 0) sys else ownDaily.filter { it.day >= cs && it.network == 1 }.sumOf { it.rx + it.tx }
                     }
                     val limit = settings.planLimitMb * 1024 * 1024
                     val frac = if (limit > 0) used.toFloat() / limit else 0f

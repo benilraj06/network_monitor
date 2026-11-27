@@ -166,7 +166,7 @@ class MainActivity : FragmentActivity(), UiActions {
             val settings by App.graph.prefs.flow.collectAsStateWithLifecycle()
             NetSentinelTheme(settings.themeMode, settings.dynamicColor) {
                 CompositionLocalProvider(LocalActions provides this, LocalPermTick provides permTick) {
-                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         when {
                             locked -> LockScreen { unlock() }
                             !settings.onboardingDone -> OnboardingScreen {

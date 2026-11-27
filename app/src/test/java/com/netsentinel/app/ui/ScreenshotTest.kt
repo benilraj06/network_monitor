@@ -73,7 +73,7 @@ private object FakeActions : UiActions {
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w400dp-h880dp-xxhdpi-night")
+@Config(sdk = [34], qualifiers = "w400dp-h880dp-night-xxhdpi")
 class ScreenshotTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
@@ -162,17 +162,20 @@ class ScreenshotTest {
         )
     }
 
-    private fun shot(name: String, content: @Composable () -> Unit) {
+    private fun shot(name: String, dialog: Boolean = false, content: @Composable () -> Unit) {
         compose.setContent {
             NetSentinelTheme(App.graph.prefs.value.themeMode, false) {
                 CompositionLocalProvider(LocalActions provides FakeActions) {
-                    val nav = rememberNavController()
-                    NavHost(nav, "s") { composable("s") { content() } }
+                    androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                        val nav = rememberNavController()
+                        NavHost(nav, "s") { composable("s") { content() } }
+                    }
                 }
             }
         }
         repeat(8) { Thread.sleep(250); compose.waitForIdle() }
-        compose.onRoot().captureRoboImage("../screenshots/$name.png")
+        if (dialog) compose.onAllNodes(androidx.compose.ui.test.isRoot())[1].captureRoboImage("../screenshots/$name.png")
+        else compose.onRoot().captureRoboImage("../screenshots/$name.png")
     }
 
     @Test fun home() = shot("01_home") { HomeScreen(rememberNavController()) }
@@ -188,8 +191,8 @@ class ScreenshotTest {
     @Test fun blocklists() = shot("11_blocklists") { BlocklistsScreen(rememberNavController()) }
     @Test fun profiles() = shot("12_profiles") { ProfilesScreen(rememberNavController()) }
     @Test fun onboarding() = shot("13_onboarding") { OnboardingScreen {} }
-    @Test fun prompt() = shot("14_prompt") { ConnectionPromptDialog("com.example.game", "ads.example-network.com", 443, 6, {}) {} }
+    @Test fun prompt() = shot("14_prompt", dialog = true) { ConnectionPromptDialog("com.example.game", "ads.example-network.com", 443, 6, {}) {} }
 
-    @Test @Config(qualifiers = "w400dp-h880dp-xxhdpi-notnight")
+    @Test @Config(qualifiers = "w400dp-h880dp-notnight-xxhdpi")
     fun homeLight() = shot("15_home_light") { HomeScreen(rememberNavController()) }
 }

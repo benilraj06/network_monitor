@@ -66,7 +66,7 @@ import com.netsentinel.app.vpn.FirewallVpnService
 @Composable
 fun ActivityScreen(nav: NavHostController) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val titles = listOf("Live", "Connections", "DNS", "Map")
+    val titles = listOf("Live", "Log", "DNS", "Map")
     Column(Modifier.fillMaxSize()) {
         Text("Activity", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.statusBarsPadding().padding(start = 16.dp, top = 12.dp, bottom = 8.dp))
         PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background) {

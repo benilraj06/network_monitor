@@ -49,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -152,7 +153,7 @@ fun NetToggle(icon: ImageVector, blocked: Boolean, onClick: () -> Unit, modifier
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, null, tint = color, modifier = Modifier.size(20.dp))
-        if (blocked) Box(Modifier.size(26.dp, 2.5.dp).background(color, CircleShape).align(Alignment.Center).then(Modifier))
+        if (blocked) Box(Modifier.size(28.dp, 2.5.dp).rotate(-45f).background(color, CircleShape).align(Alignment.Center))
     }
 }
 
