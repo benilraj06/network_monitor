@@ -7,7 +7,6 @@ import com.netsentinel.app.Graph
 import com.netsentinel.app.data.db.ConnectionLog
 import com.netsentinel.app.data.db.DnsLog
 import com.netsentinel.app.net.NetType
-import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.net.Inet4Address
@@ -42,7 +41,6 @@ class Forwarder(
 ) {
     @Volatile private var running = false
     private val selector = Selector.open()
-    private val tunIn = FileInputStream(pfd.fileDescriptor)
     private val tunOut = FileOutputStream(pfd.fileDescriptor)
     private val inbound = ConcurrentLinkedQueue<ByteArray>()
     private val tasks = ConcurrentLinkedQueue<Runnable>()
@@ -98,14 +96,23 @@ class Forwarder(
 
     private fun readLoop() {
         val buf = ByteArray(32767)
+        val fd = pfd.fileDescriptor
+        val pollFd = android.system.StructPollfd().apply { this.fd = fd; events = OsConstants.POLLIN.toShort() }
         while (running) {
             try {
-                val n = tunIn.read(buf)
-                if (n > 0) {
+                // Poll with a timeout so the thread notices shutdown instead of blocking forever in read().
+                if (android.system.Os.poll(arrayOf(pollFd), 500) <= 0) continue
+                while (running) {
+                    val n = try { android.system.Os.read(fd, buf, 0, buf.size) } catch (e: android.system.ErrnoException) {
+                        if (e.errno == OsConstants.EAGAIN) 0 else throw e
+                    }
+                    if (n <= 0) break
                     Accounting.tunRead.addAndGet(n.toLong())
                     inbound.add(buf.copyOf(n))
                     selector.wakeup()
-                } else if (n < 0) break
+                }
+            } catch (e: android.system.ErrnoException) {
+                if (e.errno != OsConstants.EINTR) break
             } catch (e: IOException) {
                 break
             }
@@ -210,6 +217,12 @@ class Forwarder(
     }
 
     private fun openTcp(p: IpPacket, key: String) {
+        val toVirtualDns = p.dst.contentEquals(dnsV4) || p.dst.contentEquals(dnsV6)
+        if (toVirtualDns && p.dstPort != 53) {
+            // e.g. DNS-over-TLS probes to our resolver address: refuse so Android falls back to plain DNS we can filter.
+            writeTun(PacketBuilder.tcp(p.ipv6, p.dst, p.src, p.dstPort, p.srcPort, 0, p.seq + 1, Tcp.RST or Tcp.ACK, 0))
+            return
+        }
         val uid = lookupUid(PROTO_TCP, p)
         val app = g.apps.forUid(uid)
         val dst = p.dstAddress()
@@ -252,8 +265,13 @@ class Forwarder(
             ch.socket().tcpNoDelay = true
             s.channel = ch
             val proxy = socksAddr
-            s.viaSocks = proxy != null
-            val connected = ch.connect(proxy ?: InetSocketAddress(dst, p.dstPort))
+            val target = when {
+                toVirtualDns -> InetSocketAddress(upstreamDns(), 53) // DNS over TCP
+                proxy != null -> proxy
+                else -> InetSocketAddress(dst, p.dstPort)
+            }
+            s.viaSocks = proxy != null && !toVirtualDns
+            val connected = ch.connect(target)
             s.key = ch.register(selector, if (connected) 0 else SelectionKey.OP_CONNECT, s)
             tcp[key] = s
             if (connected) onConnected(s)

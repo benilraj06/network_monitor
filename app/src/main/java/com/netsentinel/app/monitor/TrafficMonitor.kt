@@ -40,6 +40,14 @@ class TrafficMonitor(private val g: Graph) {
     private val minApps = HashMap<String, LongArray>()
     private var lastPrune = 0L
 
+    /** Seeds the live flows; used by screenshot tests. */
+    @androidx.annotation.VisibleForTesting
+    internal fun inject(history: List<SpeedSample>, apps: Map<String, SpeedSample>, today: Long) {
+        _history.value = history; _speed.value = history.lastOrNull() ?: _speed.value
+        _appSpeeds.value = apps; _today.value = today
+        lastRx = Long.MAX_VALUE // freeze sampling so injected values stay visible
+    }
+
     fun start() {
         g.scope.launch(Dispatchers.IO) {
             val day = Time.startOfDay()
@@ -56,6 +64,7 @@ class TrafficMonitor(private val g: Graph) {
         val rx = TrafficStats.getTotalRxBytes(); val tx = TrafficStats.getTotalTxBytes()
         val mrx = TrafficStats.getMobileRxBytes().coerceAtLeast(0); val mtx = TrafficStats.getMobileTxBytes().coerceAtLeast(0)
         val tw = Accounting.tunWritten.get(); val tr = Accounting.tunRead.get()
+        if (lastRx == Long.MAX_VALUE) return
         if (lastRx < 0) {
             lastRx = rx; lastTx = tx; lastMobRx = mrx; lastMobTx = mtx; lastTunW = tw; lastTunR = tr
             return

@@ -97,12 +97,14 @@ class Graph(val context: Context) {
         FirewallVpnService.reload(context)
     }
 
-    private fun scheduleWork() {
+    private fun scheduleWork() = try {
         val wm = WorkManager.getInstance(context)
         wm.enqueueUniquePeriodicWork("weekly-report", ExistingPeriodicWorkPolicy.KEEP,
             PeriodicWorkRequestBuilder<WeeklyReportWorker>(7, TimeUnit.DAYS).setInitialDelay(7, TimeUnit.DAYS).build())
         wm.enqueueUniquePeriodicWork("blocklist-update", ExistingPeriodicWorkPolicy.KEEP,
             PeriodicWorkRequestBuilder<BlocklistUpdateWorker>(3, TimeUnit.DAYS).build())
+    } catch (e: Exception) {
+        android.util.Log.w("Graph", "WorkManager unavailable", e)
     }
 
     private fun registerPackageReceiver() {
@@ -111,7 +113,7 @@ class Graph(val context: Context) {
             addAction(Intent.ACTION_PACKAGE_REMOVED)
             addDataScheme("package")
         }
-        context.registerReceiver(object : BroadcastReceiver() {
+        androidx.core.content.ContextCompat.registerReceiver(context, object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
                 val pkg = i.data?.schemeSpecificPart ?: return
                 val replacing = i.getBooleanExtra(Intent.EXTRA_REPLACING, false)
@@ -120,7 +122,7 @@ class Graph(val context: Context) {
                     if (i.action == Intent.ACTION_PACKAGE_ADDED && !replacing) onPackageInstalled(pkg)
                 }
             }
-        }, filter)
+        }, filter, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     private suspend fun onPackageInstalled(pkg: String) {

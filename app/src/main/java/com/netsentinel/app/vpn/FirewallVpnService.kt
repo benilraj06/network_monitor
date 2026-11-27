@@ -27,8 +27,9 @@ class FirewallVpnService : VpnService() {
         instance = this
         val g = App.graph
         scope.launch {
-            g.network.info.distinctUntilChangedBy { it.network }.collect { info ->
+            g.network.info.distinctUntilChangedBy { it.network to it.hasIpv6 }.collect { info ->
                 try { setUnderlyingNetworks(info.network?.let { arrayOf(it) }) } catch (_: Exception) {}
+                if (pfd != null) startVpn(force = false) // re-establish if IPv6 availability changed
             }
         }
     }
@@ -57,19 +58,19 @@ class FirewallVpnService : VpnService() {
         }
         val s = g.prefs.value
         val bypass = g.rules.bypassPackages().sorted()
-        val sig = "${bypass.joinToString()}|${s.allowLan}|${s.pcapEnabled}|${s.socksEnabled}${s.socksHost}${s.socksPort}"
+        val ipv6 = g.network.info.value.hasIpv6
+        val sig = "${bypass.joinToString()}|${s.allowLan}|${s.pcapEnabled}|${s.socksEnabled}${s.socksHost}${s.socksPort}|$ipv6"
         if (!force && sig == configSignature && pfd != null) return
         stopVpn()
         try {
             val b = Builder()
                 .setSession("NetSentinel Firewall")
                 .setMtu(1500)
-                .setBlocking(true)
+                .setBlocking(false)
                 .addAddress(TUN_V4, 32)
-                .addAddress(TUN_V6, 128)
                 .addDnsServer(DNS_V4)
-                .addDnsServer(DNS_V6)
-                .addRoute("::", 0)
+            // Only capture IPv6 when the real network has it; otherwise apps would try (and fail) IPv6 first.
+            if (ipv6) b.addAddress(TUN_V6, 128).addDnsServer(DNS_V6).addRoute("::", 0)
             if (s.allowLan) addRoutesExcludingLan(b) else b.addRoute("0.0.0.0", 0)
             b.addRoute(DNS_V4, 32)
             b.addDisallowedApplication(packageName)
@@ -156,6 +157,9 @@ class FirewallVpnService : VpnService() {
         private val _running = MutableStateFlow(false)
         val running: StateFlow<Boolean> = _running
         @Volatile var instance: FirewallVpnService? = null; private set
+
+        @androidx.annotation.VisibleForTesting
+        internal fun setRunningForTest(v: Boolean) { _running.value = v }
 
         fun start(ctx: Context) = send(ctx, ACTION_START)
         fun stop(ctx: Context) = send(ctx, ACTION_STOP)

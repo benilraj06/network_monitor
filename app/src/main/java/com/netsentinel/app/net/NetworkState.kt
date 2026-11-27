@@ -119,11 +119,11 @@ class NetworkState(private val context: Context) {
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF)
         }
-        context.registerReceiver(object : BroadcastReceiver() {
+        androidx.core.content.ContextCompat.registerReceiver(context, object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
                 _screenOn.value = i.action == Intent.ACTION_SCREEN_ON
             }
-        }, filter)
+        }, filter, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     fun refresh() = publish()
