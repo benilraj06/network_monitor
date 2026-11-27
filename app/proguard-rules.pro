@@ -1,0 +1,2 @@
+-keep class com.netsentinel.app.data.db.** { *; }
+-dontwarn org.slf4j.**

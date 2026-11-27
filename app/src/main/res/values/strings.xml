@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">NetSentinel</string>
+    <string name="widget_speed_desc">Live download and upload speed with today\'s usage</string>
+    <string name="widget_firewall_desc">Turn the firewall on or off</string>
+</resources>
