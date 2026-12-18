@@ -98,14 +98,14 @@ The tests cover the packet engine (checksums, TCP/UDP round trips, DNS and SNI p
 
 ## Continuous integration
 
-`.github/workflows/android.yml` runs on every push to `main`, on pull requests and on demand. It runs the tests, builds debug and release APKs, and uploads them as workflow artifacts. To release, push a version tag, for example:
+`.github/workflows/android.yml` runs on every push to `main`, on pull requests and on demand. It runs the tests, builds debug and release APKs plus a release App Bundle (`.aab`, the format Google Play requires), and uploads them as workflow artifacts. To release, push a version tag, for example:
 
 ```bash
 git tag v1.0.1
 git push origin v1.0.1
 ```
 
-The workflow builds that version and creates the GitHub release with the APK attached. Release notes come from `.github/release-notes/<tag>.md` if that file exists; otherwise GitHub generates them. Publishing a release from the GitHub website also works: the workflow then attaches the APK to it.
+The workflow builds that version and creates the GitHub release with the APKs and the AAB attached. Release notes come from `.github/release-notes/<tag>.md` if that file exists; otherwise GitHub generates them. Publishing a release from the GitHub website also works: the workflow then attaches the APK to it.
 
 To sign releases with your own key instead of the debug key, add these repository secrets: `NS_KEYSTORE_BASE64` (the keystore file, base64-encoded), `NS_KEYSTORE_PASSWORD`, `NS_KEY_ALIAS` and `NS_KEY_PASSWORD`.
 
