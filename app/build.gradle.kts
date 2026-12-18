@@ -14,8 +14,22 @@ android {
         applicationId = "com.netsentinel.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = System.getenv("NS_VERSION_CODE")?.toIntOrNull() ?: 1
+        versionName = System.getenv("NS_VERSION_NAME") ?: "1.0.0"
+    }
+
+    // A real release key is used when these environment variables are set (e.g. from CI secrets);
+    // otherwise release builds fall back to the debug key so they can still be installed for testing.
+    val releaseKeystore = System.getenv("NS_KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = System.getenv("NS_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("NS_KEY_ALIAS")
+                keyPassword = System.getenv("NS_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -23,7 +37,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {

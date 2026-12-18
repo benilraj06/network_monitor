@@ -1,0 +1,93 @@
+name: Android CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build & test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # Optional release signing. Add these repository secrets to sign with your own key:
+      # NS_KEYSTORE_BASE64 (base64 of the .jks), NS_KEYSTORE_PASSWORD, NS_KEY_ALIAS, NS_KEY_PASSWORD
+      NS_KEYSTORE_PASSWORD: ${{ secrets.NS_KEYSTORE_PASSWORD }}
+      NS_KEY_ALIAS: ${{ secrets.NS_KEY_ALIAS }}
+      NS_KEY_PASSWORD: ${{ secrets.NS_KEY_PASSWORD }}
+      NS_VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Version from release tag
+        if: github.event_name == 'release'
+        run: echo "NS_VERSION_NAME=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
+      - name: Decode signing key
+        env:
+          NS_KEYSTORE_BASE64: ${{ secrets.NS_KEYSTORE_BASE64 }}
+        if: env.NS_KEYSTORE_BASE64 != ''
+        run: |
+          echo "$NS_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "NS_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: Unit & screenshot tests
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Build APKs
+        run: ./gradlew assembleDebug assembleRelease --stacktrace
+
+      - name: Rename APKs
+        run: |
+          mkdir -p dist
+          V="${NS_VERSION_NAME:-${GITHUB_SHA::7}}"
+          cp app/build/outputs/apk/release/app-release.apk "dist/NetSentinel-$V.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/NetSentinel-$V-debug.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apks
+          path: dist/*.apk
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: |
+            app/build/reports/tests/
+            screenshots/
+
+  release:
+    name: Attach APK to release
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: dist
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/*.apk --clobber --repo "$GITHUB_REPOSITORY"

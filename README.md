@@ -96,6 +96,12 @@ Scans the Wi-Fi subnet and guesses device types (router, phone, TV or Chromecast
 
 The tests cover the packet engine (checksums, TCP/UDP round trips, DNS and SNI parsing) and render the screenshots in `screenshots/` with Robolectric and Roborazzi.
 
+## Continuous integration
+
+`.github/workflows/android.yml` runs on every push to `main`, on pull requests and on demand. It runs the tests, builds debug and release APKs, and uploads them as workflow artifacts. When you publish a GitHub release (for example tagged `v1.0.1`), the workflow builds that version and attaches the APK to the release.
+
+To sign releases with your own key instead of the debug key, add these repository secrets: `NS_KEYSTORE_BASE64` (the keystore file, base64-encoded), `NS_KEYSTORE_PASSWORD`, `NS_KEY_ALIAS` and `NS_KEY_PASSWORD`.
+
 ## Known limitations
 
 - **ICMP** (ping from other apps) can't be forwarded without root, so it doesn't work while the firewall is on. NetSentinel's own tools still work, because NetSentinel is excluded from its own VPN.
